@@ -2537,7 +2537,15 @@
                 });
             });
         }
-        window.selectGridItem = function (id) { activeId = id; isGridView = false; isCollectionListView = isCollection(items.find(x => x.id === activeId)); renderAll(); document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' }); };
+        window.selectGridItem = function (id) {
+            activeId = id;
+            isGridView = false;
+            isCollectionListView = false;
+            isBoothListView = false;
+            isHomeView = false;
+            renderAll();
+            document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' });
+        };
         window.selectNation = function (n) { selectedNation = (selectedNation === n) ? '' : n; document.getElementById('filterNation').value = selectedNation; triggerGridView(); };
         window.goCollection = function () { isCollectionListView = true; isHomeView = false; isGridView = false; isBoothListView = false; renderAll(); };
         window.toggleSort = function () { boothSortOrder = boothSortOrder === 'asc' ? 'desc' : 'asc'; renderDetail(); };
