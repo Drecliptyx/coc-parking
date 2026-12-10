@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 🚨 关键修复 1：破解 QQ 空间等图床的防盗链限制 -->
+    <meta name="referrer" content="no-referrer">
     <title>搞同日报停车场｜CoC 模组档案室</title>
     <link id="dynamic-favicon" rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
     <style>
@@ -1413,6 +1415,11 @@
                 filter: brightness(0.9)
             }
 
+            .btn-primary:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+
         .btn-ghost {
             background: transparent;
             border: 1px solid var(--line);
@@ -1892,7 +1899,7 @@
                 <div class="tag-container" id="tagContainer" style="display:none;"></div>
             </section>
             <div class="home-nav">
-                <button class="home-btn" id="homeBtn">🏠 主页</button>
+                <button class="home-btn" id="homeBtn">🏠 最近入库主页</button>
                 <button class="home-btn" id="collectionBtn">📦 合集包目录</button>
                 <button class="home-btn" id="boothBtn">🏷️ Booth 号目录</button>
             </div>
@@ -2002,7 +2009,7 @@
         const ADMIN_PASSWORD = "搞同日报";
         const isLocalFile = window.location.protocol === 'file:';
 
-        // 为了防止白屏，这里保留一条示例数据
+        // 保留一条示例数据
         const DEFAULT_ITEMS = [
             { id: 'demo-1', title: 'Nike与Anubis', nationality: 'JP', author: '博多', ho: '新克苏鲁', series: '', tags: ['2人', '现代'], translations: ['原件', '机翻'], boothId: '8900931', jp: '【CoC 6th】ニケとアヌビス【SPLL:E186318】', url: 'https://booth.pm/ja/items/8900931', cover: '', intro: '（这是自带的示例文字简介，你可以编辑或删除。）', introImage: '', createdAt: Date.now() - 86400000 }
         ];
@@ -2075,47 +2082,24 @@
         }
 
         async function saveItems() {
-            // 1. 无论在哪，先存一份到本地浏览器，保证不丢
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e) { }
-
-            // 2. 如果是线上模式，再上传到云端
             if (!isLocalFile) {
                 const payloadStr = JSON.stringify(items);
                 const sizeInMB = payloadStr.length / (1024 * 1024);
-
                 try {
-                    // 如果数据小于 2MB，直接一次性上传
                     if (sizeInMB < 2) {
-                        const response = await fetch('/.netlify/functions/save-modules', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: payloadStr
-                        });
+                        const response = await fetch('/.netlify/functions/save-modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payloadStr });
                         if (!response.ok) throw new Error('云端保存失败');
-
                     } else {
-                        // 如果超过 2MB，自动切换成分批上传模式（每 5 条打成一包）
-                        const chunkSize = 5;
+                        const chunkSize = 1; // 🚨 关键修复 2：强制每次只传 1 条，防超时
                         const totalChunks = Math.ceil(items.length / chunkSize);
-
                         for (let i = 0; i < totalChunks; i++) {
                             const chunk = items.slice(i * chunkSize, (i + 1) * chunkSize);
-                            const res = await fetch('/.netlify/functions/save-modules', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                    isChunked: true,
-                                    chunkIndex: i,
-                                    chunk: chunk
-                                })
-                            });
-                            if (!res.ok) throw new Error(`第 ${i + 1} 批数据云端保存失败`);
+                            const res = await fetch('/.netlify/functions/save-modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isChunked: true, chunkIndex: i, chunk: chunk }) });
+                            if (!res.ok) throw new Error(`第 ${i + 1} 批数据保存失败`);
                         }
                     }
-                } catch (e) {
-                    console.error(e);
-                    alert('⚠️ 云端同步失败，请检查网络！数据已暂存本地。');
-                }
+                } catch (e) { console.error(e); throw e; }
             }
         }
 
@@ -2143,7 +2127,6 @@
             return url;
         }
 
-        // 渲染逻辑模块 (省略部分与上方一致的结构)
         function updateDatalists() {
             const seriesSet = new Set(), authorSet = new Set(), hoSet = new Set(), tagSet = new Set();
             items.forEach(it => {
@@ -2240,7 +2223,6 @@
             return html;
         }
 
-        // 留言板渲染
         async function renderGuestbook() {
             const $gbList = document.getElementById('gbList');
             if (!$gbList) return;
@@ -2405,7 +2387,6 @@
                     });
                 }
 
-                // 留言板事件
                 renderGuestbook();
                 const $gbMsgInput = document.getElementById('gbMsgInput');
                 const $gbNameInput = document.getElementById('gbNameInput');
@@ -2537,15 +2518,7 @@
                 });
             });
         }
-        window.selectGridItem = function (id) {
-            activeId = id;
-            isGridView = false;
-            isCollectionListView = false;
-            isBoothListView = false;
-            isHomeView = false;
-            renderAll();
-            document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' });
-        };
+        window.selectGridItem = function (id) { activeId = id; isGridView = false; isCollectionListView = false; isBoothListView = false; isHomeView = false; renderAll(); document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' }); };
         window.selectNation = function (n) { selectedNation = (selectedNation === n) ? '' : n; document.getElementById('filterNation').value = selectedNation; triggerGridView(); };
         window.goCollection = function () { isCollectionListView = true; isHomeView = false; isGridView = false; isBoothListView = false; renderAll(); };
         window.toggleSort = function () { boothSortOrder = boothSortOrder === 'asc' ? 'desc' : 'asc'; renderDetail(); };
@@ -2558,7 +2531,6 @@
             document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        // 弹窗逻辑
         function updateCoverPreview(url, wrapId, btnText) {
             const $wrap = document.getElementById(wrapId);
             if (url) {
@@ -2601,8 +2573,11 @@
             }
         }
 
+        // 🚨 关键修复 3：防止编辑合集包后状态卡死
+        let editingId = null;
         window.openEditor = function (id) {
             const it = id ? items.find(x => x.id === id) : null;
+            editingId = id || null;
             updateDatalists();
             document.getElementById('modalTitle').textContent = it ? '编辑条目' : '新增条目';
             document.getElementById('f_title').value = it ? (it.title || '') : '';
@@ -2725,39 +2700,50 @@
             alert('✅ 解析成功！请检查各输入框信息。');
         });
 
+        // 🚨 关键修复 4：给保存按钮加上状态锁，防呆防卡
         document.getElementById('saveBtn').addEventListener('click', async () => {
-            const title = document.getElementById('f_title').value.trim();
-            if (!title) { alert('请至少填写「模组名称」。'); return; }
-            let tags = document.getElementById('f_tags').value.split(/[,，\s]+/).map(t => t.trim()).filter(t => t);
-            if (document.getElementById('f_is_collection').checked) tags.push('合集');
+            const saveBtn = document.getElementById('saveBtn');
+            saveBtn.textContent = '保存中...';
+            saveBtn.disabled = true;
 
-            const boothId = document.getElementById('f_booth').value.trim();
-            if (boothId) {
-                const duplicate = items.find(x => x.boothId === boothId && x.id !== editingId);
-                if (duplicate) { if (!confirm(`⚠️ 提示：Booth号 [B${boothId}] 已经被「${duplicate.title}」使用啦！\n是否继续保存？`)) return; }
+            try {
+                const title = document.getElementById('f_title').value.trim();
+                if (!title) { alert('请至少填写「模组名称」。'); return; }
+                let tags = document.getElementById('f_tags').value.split(/[,，\s]+/).map(t => t.trim()).filter(t => t);
+                if (document.getElementById('f_is_collection').checked) tags.push('合集');
+
+                const boothId = document.getElementById('f_booth').value.trim();
+                if (boothId) {
+                    const duplicate = items.find(x => x.boothId === boothId && x.id !== editingId);
+                    if (duplicate) { if (!confirm(`⚠️ 提示：Booth号 [B${boothId}] 已经被「${duplicate.title}」使用啦！\n是否继续保存？`)) return; }
+                }
+
+                const translations = [];
+                if (document.getElementById('f_trans_original').checked) translations.push('原件');
+                if (document.getElementById('f_trans_machine').checked) translations.push('机翻');
+                if (document.getElementById('f_trans_private').checked) translations.push('私翻');
+
+                const data = {
+                    title, boothId, series: document.getElementById('f_series').value.trim(), nationality: document.getElementById('f_nation').value,
+                    author: document.getElementById('f_author').value.trim(), ho: document.getElementById('f_ho').value.trim(),
+                    tags, translations, jp: document.getElementById('f_jp').value.trim(), url: normalizeUrl(document.getElementById('f_url').value),
+                    cover: document.getElementById('f_cover').value, intro: document.getElementById('f_intro').value, introImage: document.getElementById('f_introImage').value
+                };
+
+                if (!editingId) { const item = { id: uid(), ...data, createdAt: Date.now() }; items.push(item); activeId = item.id; isCollectionListView = isCollection(item); }
+                else { const it = items.find(x => x.id === editingId); if (it) Object.assign(it, data); }
+
+                await saveItems();
+                document.getElementById('editorModal').hidden = true; editingId = null;
+                renderAll(); document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' });
+            } catch (err) {
+                alert('保存出错，请检查网络或控制台日志。');
+            } finally {
+                saveBtn.textContent = '保存';
+                saveBtn.disabled = false;
             }
-
-            const translations = [];
-            if (document.getElementById('f_trans_original').checked) translations.push('原件');
-            if (document.getElementById('f_trans_machine').checked) translations.push('机翻');
-            if (document.getElementById('f_trans_private').checked) translations.push('私翻');
-
-            const data = {
-                title, boothId, series: document.getElementById('f_series').value.trim(), nationality: document.getElementById('f_nation').value,
-                author: document.getElementById('f_author').value.trim(), ho: document.getElementById('f_ho').value.trim(),
-                tags, translations, jp: document.getElementById('f_jp').value.trim(), url: normalizeUrl(document.getElementById('f_url').value),
-                cover: document.getElementById('f_cover').value, intro: document.getElementById('f_intro').value, introImage: document.getElementById('f_introImage').value
-            };
-
-            if (!editingId) { const item = { id: uid(), ...data, createdAt: Date.now() }; items.push(item); activeId = item.id; }
-            else { const it = items.find(x => x.id === editingId); if (it) Object.assign(it, data); }
-
-            await saveItems();
-            document.getElementById('editorModal').hidden = true; editingId = null;
-            renderAll(); document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' });
         });
 
-        // 导入导出
         document.getElementById('exportBtn').addEventListener('click', () => {
             if (!items.length) { alert('档案室是空的，没有可导出的内容。'); return; }
             const blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
@@ -2785,7 +2771,6 @@
             e.target.value = '';
         });
 
-        // 全局点击/键盘事件绑定
         document.getElementById('addBtn').addEventListener('click', () => { if (checkAdminAuth()) openEditor(null); });
         document.getElementById('homeBtn').addEventListener('click', () => { isHomeView = true; isGridView = false; isBoothListView = false; isCollectionListView = false; activeId = null; selectedNation = ''; selectedAuthor = ''; selectedHO = ''; activeTag = null; query = ''; document.getElementById('filterNation').value = ''; document.getElementById('filterAuthor').value = ''; document.getElementById('filterHO').value = ''; document.getElementById('searchInput').value = ''; renderAll(); });
         document.getElementById('collectionBtn').addEventListener('click', () => { isCollectionListView = true; isHomeView = false; isGridView = false; isBoothListView = false; activeId = null; renderAll(); });
@@ -2810,12 +2795,12 @@
             }
         });
 
-        // 退出管理 & 设置
         document.getElementById('logoutBtn').addEventListener('click', () => { sessionStorage.removeItem('coc_admin_verified'); alert('已退出管理模式。'); document.getElementById('logoutBtn').style.display = 'none'; renderAll(); });
         if (sessionStorage.getItem('coc_admin_verified') === 'true') document.getElementById('logoutBtn').style.display = 'block';
 
         const $themeOpts = document.querySelectorAll('.theme-opt');
         let tempTheme = 'default';
+
         document.getElementById('openSettingsBtn').addEventListener('click', () => {
             document.getElementById('s_favicon').value = siteConfig.favicon || '';
             document.getElementById('s_banner').value = siteConfig.banner || '';
@@ -2823,15 +2808,36 @@
             $themeOpts.forEach(opt => { if (opt.dataset.val === tempTheme) opt.classList.add('active'); else opt.classList.remove('active'); });
             document.getElementById('settingsModal').hidden = false;
         });
+
         $themeOpts.forEach(opt => {
             opt.addEventListener('click', () => { tempTheme = opt.dataset.val; document.documentElement.setAttribute('data-theme', tempTheme); $themeOpts.forEach(o => o.classList.remove('active')); opt.classList.add('active'); });
         });
+
+        document.getElementById('s_favicon').addEventListener('input', (e) => updateCoverPreview(e.target.value.trim(), 'faviconPreview'));
+        document.getElementById('s_faviconFile').addEventListener('change', async e => {
+            const file = e.target.files[0]; if (!file) return;
+            try { const base64 = await compressImage(file, 150, 0.8); document.getElementById('s_favicon').value = base64; updateCoverPreview(base64, 'faviconPreview'); } catch (err) { alert('图标处理失败'); }
+            e.target.value = '';
+        });
+
+        document.getElementById('s_banner').addEventListener('input', (e) => updateCoverPreview(e.target.value.trim(), 'bannerPreview'));
+        document.getElementById('s_bannerFile').addEventListener('change', async e => {
+            const file = e.target.files[0]; if (!file) return;
+            try { const base64 = await compressImage(file, 1200, 0.7); document.getElementById('s_banner').value = base64; updateCoverPreview(base64, 'bannerPreview'); } catch (err) { alert('版头图片处理失败，可能尺寸过大撑爆了内存！'); }
+            e.target.value = '';
+        });
+
+        // 🚨 关键修复 5：设置保存增加异常捕获，防止存储空间撑爆没反应
         document.getElementById('saveSettingsBtn').addEventListener('click', () => {
             siteConfig.favicon = document.getElementById('s_favicon').value;
             siteConfig.banner = document.getElementById('s_banner').value;
             siteConfig.theme = tempTheme;
-            localStorage.setItem(SETTINGS_KEY, JSON.stringify(siteConfig));
-            applySiteConfig(); document.getElementById('settingsModal').hidden = true; renderDetail(); alert('设置已保存！');
+            try {
+                localStorage.setItem(SETTINGS_KEY, JSON.stringify(siteConfig));
+                applySiteConfig(); document.getElementById('settingsModal').hidden = true; renderDetail(); alert('设置已保存！');
+            } catch (e) {
+                alert('⚠️ 保存设置失败：本地存储空间已满！\n请尝试输入图片网址，或不要直接上传大图作为版头。');
+            }
         });
 
         // 初始化启动
