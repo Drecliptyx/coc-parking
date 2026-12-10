@@ -6,25 +6,36 @@ export default async (req, context) => {
             return new Response("Method Not Allowed", { status: 405 });
         }
 
-        // 1. 获取传过来的数据
         const data = await req.json();
-
-        // 2. 打开存储空间
         const store = getStore("module-data");
 
-        // 3. 保存数据
-        await store.setJSON("all-modules.json", data);
+        // 如果前端发来的是分片数据 (包含 isChunked 标记)
+        if (data.isChunked) {
+            let existingData = [];
+            // 如果不是第一个分片，先把之前存的数据取出来
+            if (data.chunkIndex > 0) {
+                const raw = await store.get("all-modules.json", { type: "json" });
+                if (raw) existingData = raw;
+            }
 
-        return new Response(JSON.stringify({ success: true }), {
-            status: 200,
-            headers: { "Content-Type": "application/json" },
-        });
+            // 将新分片的数据拼接在后面
+            const newData = existingData.concat(data.chunk);
+            await store.setJSON("all-modules.json", newData);
+
+            return new Response(JSON.stringify({ success: true }), {
+                status: 200, headers: { "Content-Type": "application/json" },
+            });
+        } else {
+            // 如果是一次性发来的全量数据，直接覆盖保存
+            await store.setJSON("all-modules.json", data);
+            return new Response(JSON.stringify({ success: true }), {
+                status: 200, headers: { "Content-Type": "application/json" },
+            });
+        }
     } catch (error) {
-        // 如果出错，把具体的错误信息打印出来，方便我们在浏览器里看到
         console.error("Save Error:", error);
         return new Response(JSON.stringify({ error: error.message }), {
-            status: 500,
-            headers: { "Content-Type": "application/json" },
+            status: 500, headers: { "Content-Type": "application/json" },
         });
     }
 };

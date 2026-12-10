@@ -2075,12 +2075,47 @@
         }
 
         async function saveItems() {
+            // 1. 无论在哪，先存一份到本地浏览器，保证不丢
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch (e) { }
+
+            // 2. 如果是线上模式，再上传到云端
             if (!isLocalFile) {
+                const payloadStr = JSON.stringify(items);
+                const sizeInMB = payloadStr.length / (1024 * 1024);
+
                 try {
-                    const response = await fetch('/.netlify/functions/save-modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(items) });
-                    if (!response.ok) throw new Error('云端保存失败');
-                } catch (e) { alert('⚠️ 云端同步失败，请检查网络或数据是否过大！数据已暂存本地。'); }
+                    // 如果数据小于 2MB，直接一次性上传
+                    if (sizeInMB < 2) {
+                        const response = await fetch('/.netlify/functions/save-modules', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: payloadStr
+                        });
+                        if (!response.ok) throw new Error('云端保存失败');
+
+                    } else {
+                        // 如果超过 2MB，自动切换成分批上传模式（每 5 条打成一包）
+                        const chunkSize = 5;
+                        const totalChunks = Math.ceil(items.length / chunkSize);
+
+                        for (let i = 0; i < totalChunks; i++) {
+                            const chunk = items.slice(i * chunkSize, (i + 1) * chunkSize);
+                            const res = await fetch('/.netlify/functions/save-modules', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    isChunked: true,
+                                    chunkIndex: i,
+                                    chunk: chunk
+                                })
+                            });
+                            if (!res.ok) throw new Error(`第 ${i + 1} 批数据云端保存失败`);
+                        }
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert('⚠️ 云端同步失败，请检查网络！数据已暂存本地。');
+                }
             }
         }
 
