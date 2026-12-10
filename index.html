@@ -2069,10 +2069,24 @@
                 }
             } catch (e) { items = ensureData(DEFAULT_ITEMS); }
 
+            // 🌟 新增：从云端拉取主题、版头、图标设置
             try {
-                const rawConfig = localStorage.getItem(SETTINGS_KEY);
-                if (rawConfig) siteConfig = JSON.parse(rawConfig);
-            } catch (e) { }
+                let rawConfig = localStorage.getItem(SETTINGS_KEY);
+                if (rawConfig) {
+                    siteConfig = JSON.parse(rawConfig);
+                }
+                if (!isLocalFile) {
+                    const res = await fetch('/.netlify/functions/get-settings');
+                    if (res.ok) {
+                        const cloudConfig = await res.json();
+                        if (cloudConfig && Object.keys(cloudConfig).length > 0) {
+                            siteConfig = cloudConfig;
+                            localStorage.setItem(SETTINGS_KEY, JSON.stringify(siteConfig)); // 把云端的存回本地缓存
+                        }
+                    }
+                }
+            } catch (e) { console.error('读取设置失败', e); }
+
             applySiteConfig();
 
             const statusEl = document.getElementById('searchStatus');
@@ -2848,15 +2862,31 @@
             e.target.value = '';
         });
 
-        document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
             siteConfig.favicon = document.getElementById('s_favicon').value;
             siteConfig.banner = document.getElementById('s_banner').value;
             siteConfig.theme = tempTheme;
+
             try {
+                // 1. 先存本地，保证不丢
                 localStorage.setItem(SETTINGS_KEY, JSON.stringify(siteConfig));
-                applySiteConfig(); document.getElementById('settingsModal').hidden = true; renderDetail(); alert('设置已保存！');
+                applySiteConfig();
+
+                // 2. 存到云端
+                if (!isLocalFile) {
+                    const res = await fetch('/.netlify/functions/save-settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(siteConfig)
+                    });
+                    if (!res.ok) throw new Error('云端保存失败');
+                }
+
+                document.getElementById('settingsModal').hidden = true;
+                renderDetail();
+                alert('设置已保存并同步至云端！');
             } catch (e) {
-                alert('⚠️ 保存设置失败：本地存储空间已满！\n请尝试输入图片网址，或不要直接上传大图作为版头。');
+                alert('⚠️ 本地已保存，但云端同步失败。可能是图片太大，请尝试使用图片网址而不是本地上传。');
             }
         });
 
