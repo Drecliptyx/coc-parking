@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- 🚨 关键修复 1：破解 QQ 空间等图床的防盗链限制 -->
+    <!-- 🚨 基础防外链拦截 -->
     <meta name="referrer" content="no-referrer">
     <title>搞同日报停车场｜CoC 模组档案室</title>
     <link id="dynamic-favicon" rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
@@ -2009,7 +2009,6 @@
         const ADMIN_PASSWORD = "搞同日报";
         const isLocalFile = window.location.protocol === 'file:';
 
-        // 保留一条示例数据
         const DEFAULT_ITEMS = [
             { id: 'demo-1', title: 'Nike与Anubis', nationality: 'JP', author: '博多', ho: '新克苏鲁', series: '', tags: ['2人', '现代'], translations: ['原件', '机翻'], boothId: '8900931', jp: '【CoC 6th】ニケとアヌビス【SPLL:E186318】', url: 'https://booth.pm/ja/items/8900931', cover: '', intro: '（这是自带的示例文字简介，你可以编辑或删除。）', introImage: '', createdAt: Date.now() - 86400000 }
         ];
@@ -2091,7 +2090,7 @@
                         const response = await fetch('/.netlify/functions/save-modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payloadStr });
                         if (!response.ok) throw new Error('云端保存失败');
                     } else {
-                        const chunkSize = 1; // 🚨 关键修复 2：强制每次只传 1 条，防超时
+                        const chunkSize = 1;
                         const totalChunks = Math.ceil(items.length / chunkSize);
                         for (let i = 0; i < totalChunks; i++) {
                             const chunk = items.slice(i * chunkSize, (i + 1) * chunkSize);
@@ -2110,10 +2109,34 @@
 
         function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+        // 🚨 关键修复：带自动代理的图片链接转换和加载兜底
+        function fixImageUrl(url) {
+            if (!url) return '';
+            url = String(url).trim();
+            // 如果是 QQ 空间 / 腾讯域名的图片，自动套上免费的图片代理中转
+            if (url.includes('qq.com') || url.includes('qpic.cn')) {
+                return `https://images.weserv.nl/?url=${encodeURIComponent(url.replace(/^https?:\/\//, ''))}`;
+            }
+            return url;
+        }
+
+        // 生成带兜底功能的 <img> 标签
+        function renderSafeImage(src, className, alt) {
+            const finalSrc = fixImageUrl(src);
+            // 兜底图：一张好看的动漫占位图
+            const fallback = 'https://images.unsplash.com/photo-1578632767115-351597cf2477?q=80&w=600&auto=format&fit=crop';
+            return `<img class="${className}" src="${esc(finalSrc)}" alt="${esc(alt || '')}" onerror="this.onerror=null; this.src='${fallback}'; this.style.objectFit='cover';">`;
+        }
+
         function paragraphs(text) {
             return String(text || '').split(/\n{2,}/).filter(c => c.trim() !== '').map(chunk => {
                 let lines = chunk.split('\n').map(line => {
-                    let ex = esc(line).replace(/(https?:\/\/[^\s"'<>]+\.(?:png|jpe?g|gif|webp))/gi, '<img src="$1" class="inline-image" />');
+                    let ex = esc(line);
+                    // 针对简介里的图片 URL，也使用代理
+                    ex = ex.replace(/(https?:\/\/[^\s"'<>]+\.(?:png|jpe?g|gif|webp))/gi, (match) => {
+                        const proxyMatch = fixImageUrl(match);
+                        return `<img src="${proxyMatch}" class="inline-image" onerror="this.style.display='none';">`;
+                    });
                     return ex.replace(/(https?:\/\/[^\s<>"'）】。，、]+)/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
                 });
                 return `<p>${lines.join('<br>')}</p>`;
@@ -2272,7 +2295,7 @@
                     html += '<div class="grid-container">';
                     filtered.forEach(it => {
                         let prefix = (it.nationality && NATIONS[it.nationality]) ? NATIONS[it.nationality].emoji + ' ' : '';
-                        const coverHtml = it.cover ? `<img class="grid-cover" src="${esc(it.cover)}" alt="${esc(it.title)}" loading="lazy">` : `<div class="grid-cover-placeholder">📖</div>`;
+                        const coverHtml = it.cover ? renderSafeImage(it.cover, 'grid-cover', it.title) : `<div class="grid-cover-placeholder">📖</div>`;
                         let metaHtml = '';
                         if (it.author) metaHtml += `<span>✎ ${esc(it.author)}</span>`;
                         if (it.ho) metaHtml += `<span>◈ ${esc(it.ho)}</span>`;
@@ -2296,7 +2319,7 @@
                     html += '<div class="grid-container">';
                     collectionItems.forEach(it => {
                         let prefix = (it.nationality && NATIONS[it.nationality]) ? NATIONS[it.nationality].emoji + ' ' : '';
-                        const coverHtml = it.cover ? `<img class="grid-cover" src="${esc(it.cover)}" alt="${esc(it.title)}" loading="lazy">` : `<div class="grid-cover-placeholder" style="font-size:40px;">📦</div>`;
+                        const coverHtml = it.cover ? renderSafeImage(it.cover, 'grid-cover', it.title) : `<div class="grid-cover-placeholder" style="font-size:40px;">📦</div>`;
                         html += `<div class="grid-card" onclick="window.selectGridItem('${it.id}')">${coverHtml}<div class="grid-info"><h3 class="grid-name">${prefix}${esc(it.title || '未命名')}</h3><div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">${renderBadges(it)}</div></div></div>`;
                     });
                     html += '</div>';
@@ -2317,7 +2340,7 @@
                 else {
                     html += '<ul class="booth-list">';
                     boothItems.forEach(it => {
-                        const coverHtml = it.cover ? `<img class="booth-img" src="${esc(it.cover)}" alt="${esc(it.title)}" loading="lazy">` : `<div class="booth-img-placeholder">📖</div>`;
+                        const coverHtml = it.cover ? renderSafeImage(it.cover, 'booth-img', it.title) : `<div class="booth-img-placeholder">📖</div>`;
                         html += `<li class="booth-item" onclick="window.selectGridItem('${it.id}')">${coverHtml}<div class="booth-code">B${it.boothId}</div><div class="booth-name">${esc(it.title || '未命名')}</div></li>`;
                     });
                     html += '</ul>';
@@ -2448,7 +2471,7 @@
 
             let html = '<div class="detail">';
             html += `<div class="eyebrow">Archive Entry · ${String(idx).padStart(2, '0')}</div>`;
-            if (it.cover) html += `<div class="cover-frame"><img class="cover" src="${esc(it.cover)}" alt="${esc(it.title || '')}"></div>`;
+            if (it.cover) html += `<div class="cover-frame">${renderSafeImage(it.cover, 'cover', it.title)}</div>`;
             html += `<h2 class="title">${titlePrefix}${esc(it.title || '未命名条目')}</h2>`;
             let metaHtml = '';
             if (it.author) metaHtml += `<span>✎ 作者：${esc(it.author)}</span>`;
@@ -2482,7 +2505,7 @@
             html += `<div class="intro-content intro-text ${textDisplay === 'block' ? 'active' : ''}" id="intro-text-content">${it.intro ? paragraphs(it.intro) : '<p class="no-link">暂无文字简介。</p>'}</div>`;
             if (hasImage) {
                 let imgDisplay = !hasText ? 'active' : '';
-                html += `<div class="intro-content intro-image-wrap ${imgDisplay}" id="intro-image-content"><img src="${esc(it.introImage)}" alt="图片车条"></div>`;
+                html += `<div class="intro-content intro-image-wrap ${imgDisplay}" id="intro-image-content">${renderSafeImage(it.introImage, '', '图片车条')}</div>`;
             }
 
             if (it.series && it.series.trim()) {
@@ -2493,12 +2516,12 @@
                     html += `<div class="series-box">`;
                     if (collections.length > 0 && !isCollection(it)) {
                         html += `<div class="series-section"><span class="series-section-label">📦 本模组收录于以下合集：</span><div class="series-grid">`;
-                        collections.forEach(s => { html += `<div class="series-item is-collection" onclick="window.selectGridItem('${s.id}')">${s.cover ? `<img src="${esc(s.cover)}">` : `<div class="series-icon">📦</div>`}<div class="series-name">${esc(s.title)}</div></div>`; });
+                        collections.forEach(s => { html += `<div class="series-item is-collection" onclick="window.selectGridItem('${s.id}')">${s.cover ? renderSafeImage(s.cover, '', s.title) : `<div class="series-icon">📦</div>`}<div class="series-name">${esc(s.title)}</div></div>`; });
                         html += `</div></div>`;
                     }
                     if (normals.length > 0) {
                         html += `<div class="series-section"><span class="series-section-label">📚 ${isCollection(it) ? '此合集包含的模组：' : '同系列其它模组：'}</span><div class="series-grid">`;
-                        normals.forEach(s => { html += `<div class="series-item" onclick="window.selectGridItem('${s.id}')">${s.cover ? `<img src="${esc(s.cover)}">` : `<div class="series-icon">📖</div>`}<div class="series-name">${esc(s.title)}</div></div>`; });
+                        normals.forEach(s => { html += `<div class="series-item" onclick="window.selectGridItem('${s.id}')">${s.cover ? renderSafeImage(s.cover, '', s.title) : `<div class="series-icon">📖</div>`}<div class="series-name">${esc(s.title)}</div></div>`; });
                         html += `</div></div>`;
                     }
                     html += `</div>`;
@@ -2535,7 +2558,7 @@
             const $wrap = document.getElementById(wrapId);
             if (url) {
                 $wrap.innerHTML = '';
-                const img = document.createElement('img'); img.src = url; img.style.maxHeight = '120px';
+                const img = document.createElement('img'); img.src = fixImageUrl(url); img.style.maxHeight = '120px';
                 const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn-ghost'; btn.style.padding = '6px 10px'; btn.style.fontSize = '11px'; btn.textContent = '移除';
                 btn.addEventListener('click', () => {
                     if (wrapId === 'coverPreview') { document.getElementById('f_cover').value = ''; }
@@ -2573,7 +2596,6 @@
             }
         }
 
-        // 🚨 关键修复 3：防止编辑合集包后状态卡死
         let editingId = null;
         window.openEditor = function (id) {
             const it = id ? items.find(x => x.id === id) : null;
@@ -2700,7 +2722,6 @@
             alert('✅ 解析成功！请检查各输入框信息。');
         });
 
-        // 🚨 关键修复 4：给保存按钮加上状态锁，防呆防卡
         document.getElementById('saveBtn').addEventListener('click', async () => {
             const saveBtn = document.getElementById('saveBtn');
             saveBtn.textContent = '保存中...';
@@ -2827,7 +2848,6 @@
             e.target.value = '';
         });
 
-        // 🚨 关键修复 5：设置保存增加异常捕获，防止存储空间撑爆没反应
         document.getElementById('saveSettingsBtn').addEventListener('click', () => {
             siteConfig.favicon = document.getElementById('s_favicon').value;
             siteConfig.banner = document.getElementById('s_banner').value;
@@ -2840,7 +2860,6 @@
             }
         });
 
-        // 初始化启动
         loadData();
     </script>
 </body>
