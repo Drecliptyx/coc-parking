@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- 🚨 基础防外链拦截 -->
+    <!-- 基础防外链拦截 -->
     <meta name="referrer" content="no-referrer">
     <title>搞同日报停车场｜CoC 模组档案室</title>
     <link id="dynamic-favicon" rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📚</text></svg>">
@@ -944,6 +944,12 @@
                 max-width: 120px
             }
 
+        /* 🚨 弹幕容器样式 */
+        .cover-wrapper {
+            position: relative;
+            margin-bottom: 10px;
+        }
+
         .cover-frame {
             background: var(--grid-bg);
             border: 1px solid var(--line);
@@ -952,7 +958,8 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            margin-bottom: 26px;
+            overflow: hidden;
+            min-height: 200px;
         }
 
         .cover {
@@ -963,6 +970,75 @@
             border-radius: 5px;
             box-shadow: 0 9px 25px rgba(30,35,40,.13)
         }
+
+        .danmaku-container {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 10;
+            border-radius: 12px;
+        }
+
+        .danmaku-item {
+            position: absolute;
+            white-space: nowrap;
+            font-size: 15px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.9), -1px -1px 3px rgba(0,0,0,0.9), 1px -1px 3px rgba(0,0,0,0.9), -1px 1px 3px rgba(0,0,0,0.9);
+            animation-name: danmaku-scroll;
+            animation-timing-function: linear;
+            animation-fill-mode: forwards;
+        }
+
+        @keyframes danmaku-scroll {
+            from {
+                transform: translateX(100%);
+            }
+
+            to {
+                transform: translateX(-100%);
+            }
+        }
+        /* 弹幕输入区 */
+        .danmaku-input-wrap {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 26px;
+        }
+
+        .danmaku-input {
+            flex: 1;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            border-radius: 20px;
+            padding: 8px 16px;
+            font: inherit;
+            font-size: 13px;
+            color: var(--ink);
+            outline: none;
+        }
+
+            .danmaku-input:focus {
+                border-color: var(--accent);
+            }
+
+        .danmaku-send {
+            background: var(--accent);
+            color: #fff;
+            border: 0;
+            border-radius: 20px;
+            padding: 0 18px;
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+            transition: .18s;
+        }
+
+            .danmaku-send:hover {
+                filter: brightness(0.9);
+            }
 
         h2.title {
             font-family: Georgia,serif;
@@ -2069,24 +2145,10 @@
                 }
             } catch (e) { items = ensureData(DEFAULT_ITEMS); }
 
-            // 🌟 新增：从云端拉取主题、版头、图标设置
             try {
-                let rawConfig = localStorage.getItem(SETTINGS_KEY);
-                if (rawConfig) {
-                    siteConfig = JSON.parse(rawConfig);
-                }
-                if (!isLocalFile) {
-                    const res = await fetch('/.netlify/functions/get-settings');
-                    if (res.ok) {
-                        const cloudConfig = await res.json();
-                        if (cloudConfig && Object.keys(cloudConfig).length > 0) {
-                            siteConfig = cloudConfig;
-                            localStorage.setItem(SETTINGS_KEY, JSON.stringify(siteConfig)); // 把云端的存回本地缓存
-                        }
-                    }
-                }
-            } catch (e) { console.error('读取设置失败', e); }
-
+                const rawConfig = localStorage.getItem(SETTINGS_KEY);
+                if (rawConfig) siteConfig = JSON.parse(rawConfig);
+            } catch (e) { }
             applySiteConfig();
 
             const statusEl = document.getElementById('searchStatus');
@@ -2123,21 +2185,17 @@
 
         function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
-        // 🚨 关键修复：带自动代理的图片链接转换和加载兜底
         function fixImageUrl(url) {
             if (!url) return '';
             url = String(url).trim();
-            // 如果是 QQ 空间 / 腾讯域名的图片，自动套上免费的图片代理中转
             if (url.includes('qq.com') || url.includes('qpic.cn')) {
                 return `https://images.weserv.nl/?url=${encodeURIComponent(url.replace(/^https?:\/\//, ''))}`;
             }
             return url;
         }
 
-        // 生成带兜底功能的 <img> 标签
         function renderSafeImage(src, className, alt) {
             const finalSrc = fixImageUrl(src);
-            // 兜底图：一张好看的动漫占位图
             const fallback = 'https://images.unsplash.com/photo-1578632767115-351597cf2477?q=80&w=600&auto=format&fit=crop';
             return `<img class="${className}" src="${esc(finalSrc)}" alt="${esc(alt || '')}" onerror="this.onerror=null; this.src='${fallback}'; this.style.objectFit='cover';">`;
         }
@@ -2146,7 +2204,6 @@
             return String(text || '').split(/\n{2,}/).filter(c => c.trim() !== '').map(chunk => {
                 let lines = chunk.split('\n').map(line => {
                     let ex = esc(line);
-                    // 针对简介里的图片 URL，也使用代理
                     ex = ex.replace(/(https?:\/\/[^\s"'<>]+\.(?:png|jpe?g|gif|webp))/gi, (match) => {
                         const proxyMatch = fixImageUrl(match);
                         return `<img src="${proxyMatch}" class="inline-image" onerror="this.style.display='none';">`;
@@ -2260,6 +2317,19 @@
             return html;
         }
 
+        // 🚨 核心更新：留言板统一拉取逻辑，分为主页和详情页过滤
+        let globalGuestbook = []; // 全局缓存
+
+        async function fetchGlobalGuestbook() {
+            if (isLocalFile) return;
+            try {
+                const response = await fetch('/.netlify/functions/get-messages');
+                globalGuestbook = await response.json();
+            } catch (e) {
+                console.error('拉取云端留言失败', e);
+            }
+        }
+
         async function renderGuestbook() {
             const $gbList = document.getElementById('gbList');
             if (!$gbList) return;
@@ -2267,30 +2337,74 @@
                 $gbList.innerHTML = '<div class="gb-empty">本地模式下不支持留言板，请上线后查看。</div>';
                 return;
             }
-            try {
-                const response = await fetch('/.netlify/functions/get-messages');
-                const guestbook = await response.json();
-                if (guestbook.length === 0) {
-                    $gbList.innerHTML = '<div class="gb-empty">还没有留言，快说点什么吧~</div>';
-                    return;
-                }
-                $gbList.innerHTML = guestbook.map(msg => {
-                    const avatarHtml = msg.avatar ? `<img src="${esc(msg.avatar)}" class="gb-item-avatar">` : `<div class="gb-item-avatar" style="display:flex;align-items:center;justify-content:center;background:var(--grid-bg);font-size:20px;">🐼</div>`;
-                    const date = new Date(msg.createdAt);
-                    const timeStr = `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-                    return `<div class="gb-item" data-id="${msg.id}">${avatarHtml}<div class="gb-item-content"><div class="gb-item-header"><strong>${esc(msg.name || '匿名')}</strong><span>${timeStr}</span><button class="gb-delete-btn" onclick="window.deleteGuestbook('${msg.id}')">✕</button></div><div class="gb-bubble">${esc(msg.content)}</div></div></div>`;
-                }).join('');
-                $gbList.scrollTop = $gbList.scrollHeight;
-            } catch (error) {
-                $gbList.innerHTML = '<div class="gb-empty">留言加载失败，请稍后重试。</div>';
+
+            await fetchGlobalGuestbook();
+            // 过滤出主页留言
+            const homeMessages = globalGuestbook.filter(m => !m.moduleId || m.moduleId === 'home');
+
+            if (homeMessages.length === 0) {
+                $gbList.innerHTML = '<div class="gb-empty">还没有留言，快说点什么吧~</div>';
+                return;
             }
+
+            // 按时间正序
+            homeMessages.sort((a, b) => a.createdAt - b.createdAt);
+
+            $gbList.innerHTML = homeMessages.map(msg => {
+                const avatarHtml = msg.avatar ? `<img src="${esc(msg.avatar)}" class="gb-item-avatar">` : `<div class="gb-item-avatar" style="display:flex;align-items:center;justify-content:center;background:var(--grid-bg);font-size:20px;">🐼</div>`;
+                const date = new Date(msg.createdAt);
+                const timeStr = `${date.getMonth() + 1}月${date.getDate()}日 ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+                return `<div class="gb-item" data-id="${msg.id}">${avatarHtml}<div class="gb-item-content"><div class="gb-item-header"><strong>${esc(msg.name || '匿名')}</strong><span>${timeStr}</span><button class="gb-delete-btn" onclick="window.deleteGuestbook('${msg.id}')">✕</button></div><div class="gb-bubble">${esc(msg.content)}</div></div></div>`;
+            }).join('');
+            $gbList.scrollTop = $gbList.scrollHeight;
+        }
+
+        // 🚨 弹幕渲染逻辑
+        async function renderDanmaku(moduleId) {
+            const $container = document.getElementById('danmakuContainer');
+            if (!$container) return;
+            if (isLocalFile) return; // 本地模式不显示
+
+            await fetchGlobalGuestbook();
+            // 过滤出属于当前模组的弹幕
+            const danmakuList = globalGuestbook.filter(m => m.moduleId === moduleId);
+
+            $container.innerHTML = '';
+            if (danmakuList.length === 0) return;
+
+            // 限制最多同时显示 30 条，防止卡顿
+            const recentDanmaku = danmakuList.slice(-30);
+
+            recentDanmaku.forEach((msg, index) => {
+                const el = document.createElement('div');
+                el.className = 'danmaku-item';
+                el.textContent = `${msg.name || '匿名'}: ${msg.content}`;
+
+                // 随机高度 (5% 到 85% 之间)
+                const topPos = Math.floor(Math.random() * 80) + 5;
+                el.style.top = topPos + '%';
+
+                // 随机动画时长 (8s 到 15s)
+                const duration = Math.random() * 7 + 8;
+                el.style.animationDuration = duration + 's';
+
+                // 随机延迟入场
+                const delay = Math.random() * 5;
+                el.style.animationDelay = delay + 's';
+
+                // 为了美观，随机设定一点字号
+                el.style.fontSize = (Math.random() * 4 + 13) + 'px';
+
+                $container.appendChild(el);
+            });
         }
 
         window.deleteGuestbook = async function (id) {
-            if (!confirm('确定要删除这条留言吗？')) return;
+            if (!confirm('确定要删除这条留言/弹幕吗？')) return;
             try {
                 await fetch('/.netlify/functions/delete-message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id }) });
-                await renderGuestbook();
+                if (isHomeView) await renderGuestbook();
+                else if (activeId) await renderDanmaku(activeId);
             } catch (e) { alert('删除失败'); }
         };
 
@@ -2459,7 +2573,8 @@
                         if (!msg) return alert('留言不能为空哦！');
                         if (isLocalFile) return alert('本地模式下无法发送留言哦！请去线上网站发送。');
 
-                        const newMessage = { id: uid(), name: name, avatar: currentAvatarData, content: msg };
+                        // 主页留言不传 moduleId
+                        const newMessage = { id: uid(), name: name, avatar: currentAvatarData, content: msg, moduleId: 'home' };
                         try {
                             await fetch('/.netlify/functions/add-message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newMessage) });
                             $gbMsgInput.value = '';
@@ -2476,7 +2591,7 @@
             const it = items.find(x => x.id === activeId);
             if (!it) { activeId = null; isHomeView = true; renderDetail(); return; }
             let displayList = items.filter(x => !isCollection(x));
-            if (isCollection(it)) displayList = items.filter(x => isCollection(x));
+            if (isCollection(it)) displayList = items.filter(x => isCollection(it));
             const idx = displayList.indexOf(it) + 1;
             const url = normalizeUrl(it.url);
             document.getElementById('crumbName').textContent = it.title || '未命名';
@@ -2485,7 +2600,17 @@
 
             let html = '<div class="detail">';
             html += `<div class="eyebrow">Archive Entry · ${String(idx).padStart(2, '0')}</div>`;
-            if (it.cover) html += `<div class="cover-frame">${renderSafeImage(it.cover, 'cover', it.title)}</div>`;
+
+            // 🚨 弹幕容器与封面图
+            html += `<div class="cover-wrapper">
+                 <div class="cover-frame">${it.cover ? renderSafeImage(it.cover, 'cover', it.title) : `<div class="grid-cover-placeholder">📖</div>`}</div>
+                 <div class="danmaku-container" id="danmakuContainer"></div>
+               </div>
+               <div class="danmaku-input-wrap">
+                 <input type="text" class="danmaku-input" id="danmakuInput" placeholder="发一条弹幕…">
+                 <button class="danmaku-send" id="danmakuSendBtn">发送弹幕</button>
+               </div>`;
+
             html += `<h2 class="title">${titlePrefix}${esc(it.title || '未命名条目')}</h2>`;
             let metaHtml = '';
             if (it.author) metaHtml += `<span>✎ 作者：${esc(it.author)}</span>`;
@@ -2543,6 +2668,38 @@
             }
             html += '</div>';
             $content.innerHTML = html;
+
+            // 🚨 绑定弹幕发送逻辑
+            const $dmInput = document.getElementById('danmakuInput');
+            const $dmSendBtn = document.getElementById('danmakuSendBtn');
+
+            renderDanmaku(it.id);
+
+            if ($dmSendBtn && $dmInput) {
+                $dmSendBtn.addEventListener('click', async () => {
+                    const msg = $dmInput.value.trim();
+                    if (!msg) return;
+                    if (isLocalFile) return alert('本地模式下无法发送弹幕哦！请去线上网站发送。');
+
+                    let savedProfile = {};
+                    try { savedProfile = JSON.parse(localStorage.getItem('guestbook-profile') || '{}'); } catch (e) { }
+
+                    const newMessage = {
+                        id: uid(),
+                        name: savedProfile.name || '匿名',
+                        avatar: savedProfile.avatar || '',
+                        content: msg,
+                        moduleId: it.id // 关联到当前模组！
+                    };
+
+                    try {
+                        await fetch('/.netlify/functions/add-message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newMessage) });
+                        $dmInput.value = '';
+                        await renderDanmaku(it.id); // 重新拉取并渲染弹幕
+                    } catch (e) { alert('弹幕发送失败'); }
+                });
+                $dmInput.addEventListener('keydown', e => { if (e.key === 'Enter') $dmSendBtn.click(); });
+            }
 
             const tabBtns = $content.querySelectorAll('.intro-tab-btn');
             tabBtns.forEach(btn => {
@@ -2862,31 +3019,15 @@
             e.target.value = '';
         });
 
-        document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+        document.getElementById('saveSettingsBtn').addEventListener('click', () => {
             siteConfig.favicon = document.getElementById('s_favicon').value;
             siteConfig.banner = document.getElementById('s_banner').value;
             siteConfig.theme = tempTheme;
-
             try {
-                // 1. 先存本地，保证不丢
                 localStorage.setItem(SETTINGS_KEY, JSON.stringify(siteConfig));
-                applySiteConfig();
-
-                // 2. 存到云端
-                if (!isLocalFile) {
-                    const res = await fetch('/.netlify/functions/save-settings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify(siteConfig)
-                    });
-                    if (!res.ok) throw new Error('云端保存失败');
-                }
-
-                document.getElementById('settingsModal').hidden = true;
-                renderDetail();
-                alert('设置已保存并同步至云端！');
+                applySiteConfig(); document.getElementById('settingsModal').hidden = true; renderDetail(); alert('设置已保存！');
             } catch (e) {
-                alert('⚠️ 本地已保存，但云端同步失败。可能是图片太大，请尝试使用图片网址而不是本地上传。');
+                alert('⚠️ 保存设置失败：本地存储空间已满！\n请尝试输入图片网址，或不要直接上传大图作为版头。');
             }
         });
 
