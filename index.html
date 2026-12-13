@@ -1756,10 +1756,21 @@
             color: #d9a394;
             font-size: 14px;
             cursor: pointer;
-            opacity: 0;
+            opacity: 0.5;
             transition: .2s;
             padding: 0 4px;
         }
+
+        .gb-item:hover .gb-delete-btn {
+            opacity: 1;
+        }
+
+        @media(max-width:760px) {
+            .gb-delete-btn {
+                opacity: 1;
+            }
+        }
+        /* 手机端永远显示 */
 
         .gb-item:hover .gb-delete-btn {
             opacity: 1;
