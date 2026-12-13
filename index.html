@@ -1224,6 +1224,12 @@
             border-radius: 8px;
             margin: 0 auto;
         }
+        /* 🚨 多图车条上下排列样式 */
+        .multi-images-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
 
         .series-box {
             margin-top: 40px;
@@ -1766,7 +1772,6 @@
             padding: 20px;
         }
 
-        /* 🚨 移动端专属样式 */
         .mobile-menu-btn {
             display: none;
             background: none;
@@ -1778,14 +1783,12 @@
         }
 
         @media(max-width:760px) {
-            /* 取消固定高度和网格分列，改为单页流式布局 */
             .shell {
                 display: block;
                 height: 100dvh;
                 overflow: hidden;
             }
 
-            /* 顶部导航栏固定在顶部，带有投影 */
             .topline {
                 height: 50px;
                 padding: 0 16px;
@@ -1801,13 +1804,12 @@
             .mobile-menu-btn {
                 display: block;
             }
-            /* 显示抽屉按钮 */
+
             .crumb {
                 margin-left: 8px;
                 flex: 1;
             }
 
-            /* 主内容区在顶栏下方，独立滚动 */
             .main {
                 height: 100%;
                 padding-top: 50px;
@@ -1821,7 +1823,6 @@
                 flex: 1;
             }
 
-            /* 侧边栏变为“抽屉”，滑出显示 */
             .sidebar {
                 position: fixed;
                 top: 0;
@@ -1838,7 +1839,6 @@
                     transform: translateX(0);
                 }
 
-            /* 抽屉内部细节优化 */
             .brand {
                 padding: 16px;
                 display: flex;
@@ -1924,7 +1924,6 @@
                 padding: 10px 16px;
             }
 
-            /* 主页优化 */
             .home-header {
                 padding: 30px 15px;
                 min-height: 130px;
@@ -1953,7 +1952,6 @@
                 font-size: 12px;
             }
 
-            /* 详情页优化 */
             .cover-wrapper {
                 margin-bottom: 8px;
             }
@@ -2034,7 +2032,6 @@
                 font-size: 13px;
             }
 
-            /* 弹窗变为底部抽屉 */
             .modal-backdrop {
                 align-items: flex-end;
                 padding: 0;
@@ -2058,7 +2055,6 @@
                 gap: 12px;
             }
 
-            /* 留言板优化 */
             .guestbook-input-area {
                 flex-direction: column;
                 padding: 12px;
@@ -2182,11 +2178,18 @@
                     <div class="cover-preview" id="coverPreview"></div>
                 </div>
                 <div class="field"><label for="f_intro">文字简介</label><textarea id="f_intro" placeholder="支持换行；网址会自动变成可点击链接。"></textarea></div>
+
+                <!-- 🚨 改造：多图片车条输入框 -->
                 <div class="field">
-                    <label for="f_introImage">图片车条（长图/截图）</label><input id="f_introImage" type="text" placeholder="粘贴图片网址，或本地上传" autocomplete="off">
-                    <div class="cover-tools"><label class="file-btn" for="f_introImageFile">📁 上传图片车条</label><input id="f_introImageFile" type="file" accept="image/*" hidden></div>
-                    <div class="cover-preview" id="introImagePreview"></div>
+                    <label for="f_introImage">图片车条（支持多张，一行一个链接）</label>
+                    <textarea id="f_introImage" placeholder="粘贴图片网址，一行一个。或者点击下方按钮批量上传" style="min-height:80px; font-size:12px;"></textarea>
+                    <div class="cover-tools">
+                        <label class="file-btn" for="f_introImageFile">📁 批量上传图片</label>
+                        <input id="f_introImageFile" type="file" accept="image/*" multiple hidden>
+                    </div>
+                    <div class="cover-preview" id="introImagePreview" style="flex-wrap:wrap;"></div>
                 </div>
+
             </div>
             <footer class="modal-foot"><button class="btn-ghost" type="button" data-close>取消</button><button class="btn-primary" type="button" id="saveBtn">保存</button></footer>
         </div>
@@ -2234,15 +2237,9 @@
         let activeId = null, query = '', activeTag = null, selectedAuthor = '', selectedHO = '', selectedNation = '';
         let isHomeView = true, isGridView = false, isBoothListView = false, isCollectionListView = false, boothSortOrder = 'asc';
 
-        // 🚨 移动端抽屉逻辑
         const $sidebar = document.getElementById('sidebar');
-        document.getElementById('mobileMenuBtn').addEventListener('click', () => {
-            $sidebar.classList.add('open');
-        });
-        // 点击模组后自动收起抽屉
-        function closeSidebar() {
-            if (window.innerWidth <= 760) $sidebar.classList.remove('open');
-        }
+        document.getElementById('mobileMenuBtn').addEventListener('click', () => $sidebar.classList.add('open'));
+        function closeSidebar() { if (window.innerWidth <= 760) $sidebar.classList.remove('open'); }
 
         function isCollection(it) { return it.tags && it.tags.includes('合集'); }
         function uid() { return 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -2450,7 +2447,7 @@
             }
             document.getElementById('listCount').textContent = filtered.length + ' 条';
         }
-        window.selectItem = function (id) { activeId = id; isHomeView = false; isGridView = false; isBoothListView = false; renderAll(); if (window.innerWidth <= 760) document.querySelector('.main').scrollTo(0, 0); };
+        window.selectItem = function (id) { activeId = id; isHomeView = false; isGridView = false; isBoothListView = false; closeSidebar(); renderAll(); if (window.innerWidth <= 760) document.querySelector('.main').scrollTo(0, 0); };
 
         function renderBadges(it) {
             let html = '';
@@ -2758,7 +2755,7 @@
             if (it.jp) html += `<div class="jp-title">${esc(it.jp)}</div>`;
 
             const hasText = !!it.intro;
-            const hasImage = !!it.introImage;
+            const hasImage = !!(it.introImage && it.introImage.trim());
             html += `<div class="intro-header-wrap"><div class="intro-label" style="margin:0;">模组简介 / INTRO</div>`;
             if (hasImage) {
                 html += `<div class="intro-tabs"><button class="intro-tab-btn ${hasText ? 'active' : ''}" data-target="text" ${!hasText ? 'style="display:none"' : ''}>📝 文字简介</button><button class="intro-tab-btn ${!hasText ? 'active' : ''}" data-target="image">🖼️ 图片车条</button></div>`;
@@ -2766,9 +2763,16 @@
             html += `</div>`;
             let textDisplay = (hasImage && hasText) ? 'block' : (hasImage ? 'none' : 'block');
             html += `<div class="intro-content intro-text ${textDisplay === 'block' ? 'active' : ''}" id="intro-text-content">${it.intro ? paragraphs(it.intro) : '<p class="no-link">暂无文字简介。</p>'}</div>`;
+
             if (hasImage) {
                 let imgDisplay = !hasText ? 'active' : '';
-                html += `<div class="intro-content intro-image-wrap ${imgDisplay}" id="intro-image-content">${renderSafeImage(it.introImage, '', '图片车条')}</div>`;
+                // 拆分多张图片
+                const imgList = String(it.introImage).split(/\n/).map(s => s.trim()).filter(s => s !== '');
+                html += `<div class="intro-content intro-image-wrap ${imgDisplay}" id="intro-image-content"><div class="multi-images-container">`;
+                imgList.forEach(img => {
+                    html += renderSafeImage(img, '', '图片车条');
+                });
+                html += `</div></div>`;
             }
 
             if (it.series && it.series.trim()) {
@@ -2861,6 +2865,22 @@
             }
         }
 
+        // 🚨 图片车条预览特殊处理（支持多张）
+        function updateIntroImagePreview() {
+            const $wrap = document.getElementById('introImagePreview');
+            const val = document.getElementById('f_introImage').value.trim();
+            if (!val) {
+                $wrap.innerHTML = '<span class="hint">暂无图片</span>';
+                return;
+            }
+            const imgs = val.split(/\n/).map(s => s.trim()).filter(s => s !== '');
+            $wrap.innerHTML = '';
+            imgs.forEach((src, index) => {
+                const img = document.createElement('img'); img.src = fixImageUrl(src); img.style.maxHeight = '80px'; img.style.maxWidth = '100px'; img.style.marginRight = '8px';
+                $wrap.appendChild(img);
+            });
+        }
+
         function syncCheckboxStyles() {
             ['collection', 'original', 'machine', 'private'].forEach(key => {
                 const input = document.getElementById('f_' + (key === 'collection' ? 'is_collection' : 'trans_' + key));
@@ -2906,7 +2926,7 @@
             document.getElementById('f_cover').value = it ? (it.cover || '') : '';
             updateCoverPreview(it ? it.cover : '', 'coverPreview');
             document.getElementById('f_introImage').value = it ? (it.introImage || '') : '';
-            updateCoverPreview(it ? it.introImage : '', 'introImagePreview');
+            updateIntroImagePreview();
 
             document.getElementById('f_is_collection').checked = !!(it && isCollection(it));
             const trans = it && Array.isArray(it.translations) ? it.translations : [];
@@ -2948,10 +2968,29 @@
             e.target.value = '';
         });
 
-        document.getElementById('f_introImage').addEventListener('input', (e) => updateCoverPreview(e.target.value.trim(), 'introImagePreview'));
+        document.getElementById('f_introImage').addEventListener('input', () => updateIntroImagePreview());
+
+        // 🚨 图片车条多文件批量上传逻辑
         document.getElementById('f_introImageFile').addEventListener('change', async e => {
-            const file = e.target.files[0]; if (!file) return;
-            try { const base64 = await compressImage(file, 1500, 0.85); document.getElementById('f_introImage').value = base64; updateCoverPreview(base64, 'introImagePreview'); } catch (err) { alert('图片处理失败'); }
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            const $textarea = document.getElementById('f_introImage');
+            let currentVal = $textarea.value.trim();
+            let addedData = [];
+
+            for (const file of files) {
+                try {
+                    const base64 = await compressImage(file, 1500, 0.85);
+                    addedData.push(base64);
+                } catch (err) { console.error('图片处理失败', err); }
+            }
+
+            if (addedData.length > 0) {
+                let finalStr = currentVal ? currentVal + '\n' + addedData.join('\n') : addedData.join('\n');
+                $textarea.value = finalStr;
+                updateIntroImagePreview();
+            }
             e.target.value = '';
         });
 
