@@ -87,7 +87,8 @@
             display: grid;
             grid-template-columns: 310px minmax(0,1fr);
             height: 100vh;
-            overflow: hidden
+            overflow: hidden;
+            position: relative;
         }
 
         .sidebar {
@@ -98,7 +99,8 @@
             min-width: 0;
             min-height: 0;
             overflow: hidden;
-            border-right: 1px solid #11181a
+            border-right: 1px solid #11181a;
+            z-index: 100;
         }
 
         .brand {
@@ -445,7 +447,7 @@
             background: rgba(255,255,255,.8);
             position: sticky;
             top: 0;
-            z-index: 5;
+            z-index: 50;
             backdrop-filter: blur(10px)
         }
 
@@ -944,7 +946,6 @@
                 max-width: 120px
             }
 
-        /* 🚨 弹幕容器样式 */
         .cover-wrapper {
             position: relative;
             margin-bottom: 10px;
@@ -1001,11 +1002,12 @@
                 transform: translateX(-100%);
             }
         }
-        /* 弹幕输入区 */
+
         .danmaku-input-wrap {
             display: flex;
             gap: 8px;
             margin-bottom: 26px;
+            align-items: center;
         }
 
         .danmaku-input {
@@ -1764,44 +1766,104 @@
             padding: 20px;
         }
 
+        /* 🚨 移动端专属样式 */
+        .mobile-menu-btn {
+            display: none;
+            background: none;
+            border: none;
+            font-size: 20px;
+            color: var(--ink);
+            cursor: pointer;
+            padding: 0 10px;
+        }
+
         @media(max-width:760px) {
-            /* 整体布局：上方侧栏占 45%，下方内容占 55% */
+            /* 取消固定高度和网格分列，改为单页流式布局 */
             .shell {
-                grid-template-columns: 1fr;
-                grid-template-rows: 45vh minmax(0,1fr);
-                height: 100dvh
+                display: block;
+                height: 100dvh;
+                overflow: hidden;
             }
 
+            /* 顶部导航栏固定在顶部，带有投影 */
+            .topline {
+                height: 50px;
+                padding: 0 16px;
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                z-index: 90;
+                box-shadow: 0 2px 10px rgba(0,0,0,.05);
+                background: rgba(255,255,255,0.95);
+            }
+
+            .mobile-menu-btn {
+                display: block;
+            }
+            /* 显示抽屉按钮 */
+            .crumb {
+                margin-left: 8px;
+                flex: 1;
+            }
+
+            /* 主内容区在顶栏下方，独立滚动 */
+            .main {
+                height: 100%;
+                padding-top: 50px;
+                display: flex;
+                flex-direction: column;
+                overflow-y: auto;
+            }
+
+            .content {
+                padding: 16px 16px 60px;
+                flex: 1;
+            }
+
+            /* 侧边栏变为“抽屉”，滑出显示 */
             .sidebar {
-                min-height: 0;
-                border-right: 0;
-                border-bottom: 1px solid var(--line);
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100dvh;
+                transform: translateX(-100%);
+                transition: transform .3s ease;
+                z-index: 200;
+                border-right: none;
             }
 
-            /* 品牌区压缩 */
+                .sidebar.open {
+                    transform: translateX(0);
+                }
+
+            /* 抽屉内部细节优化 */
             .brand {
-                padding: 12px 16px 10px;
+                padding: 16px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
             }
 
                 .brand h1 {
-                    font-size: 17px;
-                    margin: 2px 0 0;
+                    font-size: 18px;
+                    margin: 0;
                 }
 
-                .brand p {
+                .brand p, .brand-kicker {
                     display: none;
                 }
 
             .settings-btn {
-                top: 12px;
-                right: 14px;
-                font-size: 16px;
+                position: static;
+                margin-left: auto;
+                font-size: 20px;
+                padding: 8px;
             }
 
-            /* 搜索与筛选区：紧凑化 */
             .search-wrap {
-                padding: 8px 13px 6px;
-                border-bottom: 0;
+                padding: 10px 16px;
             }
 
             .search-label {
@@ -1809,122 +1871,60 @@
             }
 
             .searchbox input {
-                height: 36px;
-                font-size: 13px;
-                border-radius: 6px;
-            }
-
-            .search-icon {
-                top: 8px;
-                font-size: 15px;
-            }
-
-            .search-status {
-                display: none;
+                height: 38px;
             }
 
             .filter-section {
-                padding: 8px 13px 10px;
-                gap: 8px;
+                padding: 10px 16px;
             }
 
             .filter-row {
                 flex-direction: row;
                 align-items: center;
-                gap: 6px;
+                gap: 8px;
             }
 
             .filter-label {
-                width: 32px;
-                font-size: 11px;
+                width: 40px;
+                font-size: 12px;
             }
 
             .filter-select {
                 width: 100%;
                 padding: 8px;
-                font-size: 12px;
-                border-radius: 6px;
-            }
-            /* 加大触摸区 */
-
-            .tag-container {
-                max-height: 60px;
+                font-size: 13px;
             }
 
-            /* 导航按钮：横向并排 */
             .home-nav {
-                padding: 8px 13px 0;
+                padding: 10px 16px;
                 flex-direction: row;
                 overflow-x: auto;
                 scrollbar-width: none;
+                gap: 8px;
             }
 
             .home-btn {
                 width: auto;
                 padding: 8px 12px;
-                font-size: 12px;
+                font-size: 13px;
                 white-space: nowrap;
-                border: 1px solid rgba(255,255,255,.1);
+                border: 1px solid rgba(255,255,255,.15);
+                flex-shrink: 0;
             }
 
             .list-head {
-                padding: 10px 16px 4px;
+                padding: 12px 16px 6px;
             }
 
-            /* 目录列表：网格化，更紧凑 */
             .module-list {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 6px;
-                padding: 0 13px 10px;
-                align-content: start;
+                padding: 0 16px 20px;
             }
 
-            .module-link {
-                padding: 10px 8px;
-                font-size: 12px;
-                border: 1px solid rgba(255,255,255,.05);
-            }
-
-            .module-num {
-                min-width: 20px;
-                font-size: 11px;
-            }
-
-            .module-name {
-                font-size: 12px;
-            }
-
-            /* 底部工具栏 */
             .sidebar-foot {
-                padding: 10px 13px;
+                padding: 10px 16px;
             }
 
-                .sidebar-foot p {
-                    display: none;
-                }
-
-            .tool-row {
-                gap: 8px;
-            }
-
-            .tool-btn {
-                font-size: 12px;
-                padding: 10px 4px;
-                border-radius: 8px;
-            }
-
-            /* 右侧主区域 */
-            .topline {
-                height: 42px;
-                padding: 0 16px;
-            }
-
-            .content {
-                padding: 16px 16px 40px;
-            }
-
-            /* 主页适配 */
+            /* 主页优化 */
             .home-header {
                 padding: 30px 15px;
                 min-height: 130px;
@@ -1953,18 +1953,14 @@
                 font-size: 12px;
             }
 
-            .recent-item {
-                padding: 12px 14px;
-            }
-
-            /* 详情页：封面、标题、弹幕适配 */
+            /* 详情页优化 */
             .cover-wrapper {
                 margin-bottom: 8px;
             }
 
             .cover-frame {
                 padding: 8px;
-                min-height: 100px;
+                min-height: 120px;
             }
 
             .cover {
@@ -1981,11 +1977,10 @@
                 font-size: 11px;
             }
 
-            /* 弹幕输入区全宽适配 */
             .danmaku-input-wrap {
-                margin-bottom: 20px;
                 padding: 6px 10px;
                 border-radius: 20px;
+                margin-bottom: 20px;
             }
 
             .danmaku-input {
@@ -1998,7 +1993,6 @@
                 font-size: 12px;
             }
 
-            /* 简介标签等 */
             .action-row {
                 padding-bottom: 16px;
             }
@@ -2027,7 +2021,6 @@
                 line-height: 1.8;
             }
 
-            /* 网格视图：手机端双列 */
             .grid-container {
                 grid-template-columns: repeat(2, 1fr);
                 gap: 12px;
@@ -2041,19 +2034,17 @@
                 font-size: 13px;
             }
 
-            /* 弹窗适配 */
-            .modal {
-                max-height: 90vh;
-                border-radius: 12px 12px 0 0;
-                position: absolute;
-                bottom: 0;
-                width: 100%;
-                max-width: 100%;
-            }
-
+            /* 弹窗变为底部抽屉 */
             .modal-backdrop {
                 align-items: flex-end;
                 padding: 0;
+            }
+
+            .modal {
+                max-height: 90vh;
+                border-radius: 12px 12px 0 0;
+                width: 100%;
+                max-width: 100%;
             }
 
             .modal-body {
@@ -2067,11 +2058,7 @@
                 gap: 12px;
             }
 
-            .modal-foot {
-                padding: 12px 15px;
-            }
-
-            /* 留言板适配 */
+            /* 留言板优化 */
             .guestbook-input-area {
                 flex-direction: column;
                 padding: 12px;
@@ -2102,11 +2089,13 @@
 </head>
 <body>
     <div class="shell">
-        <aside class="sidebar">
+        <aside class="sidebar" id="sidebar">
             <header class="brand">
-                <div class="brand-kicker">Scenario Archive / CoC</div>
-                <h1 id="site-title-text">搞同日报停车场</h1>
-                <p>克苏鲁神话 TRPG · 模组索引</p>
+                <div>
+                    <div class="brand-kicker">Scenario Archive / CoC</div>
+                    <h1 id="site-title-text">搞同日报停车场</h1>
+                    <p>克苏鲁神话 TRPG · 模组索引</p>
+                </div>
                 <button class="settings-btn" id="openSettingsBtn" title="网站全局设置">⚙️</button>
             </header>
             <section class="search-wrap">
@@ -2141,6 +2130,7 @@
         </aside>
         <main class="main">
             <div class="topline">
+                <button id="mobileMenuBtn" class="mobile-menu-btn">☰</button>
                 <div class="crumb">档案室　/　<strong id="crumbName">主页</strong></div>
                 <div style="display:flex; align-items:center; gap:12px;">
                     <button id="logoutBtn" style="display:none; background:none; border:1px solid var(--line); color:var(--muted); padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer;">退出管理</button>
@@ -2243,6 +2233,16 @@
         let items = [], siteConfig = { favicon: '', banner: '', theme: 'default' };
         let activeId = null, query = '', activeTag = null, selectedAuthor = '', selectedHO = '', selectedNation = '';
         let isHomeView = true, isGridView = false, isBoothListView = false, isCollectionListView = false, boothSortOrder = 'asc';
+
+        // 🚨 移动端抽屉逻辑
+        const $sidebar = document.getElementById('sidebar');
+        document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+            $sidebar.classList.add('open');
+        });
+        // 点击模组后自动收起抽屉
+        function closeSidebar() {
+            if (window.innerWidth <= 760) $sidebar.classList.remove('open');
+        }
 
         function isCollection(it) { return it.tags && it.tags.includes('合集'); }
         function uid() { return 'm-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -2466,8 +2466,7 @@
             return html;
         }
 
-        // 🚨 核心更新：留言板统一拉取逻辑，分为主页和详情页过滤
-        let globalGuestbook = []; // 全局缓存
+        let globalGuestbook = [];
 
         async function fetchGlobalGuestbook() {
             if (isLocalFile) return;
@@ -2488,17 +2487,13 @@
             }
 
             await fetchGlobalGuestbook();
-            // 过滤出主页留言
             const homeMessages = globalGuestbook.filter(m => !m.moduleId || m.moduleId === 'home');
 
             if (homeMessages.length === 0) {
                 $gbList.innerHTML = '<div class="gb-empty">还没有留言，快说点什么吧~</div>';
                 return;
             }
-
-            // 按时间正序
             homeMessages.sort((a, b) => a.createdAt - b.createdAt);
-
             $gbList.innerHTML = homeMessages.map(msg => {
                 const avatarHtml = msg.avatar ? `<img src="${esc(msg.avatar)}" class="gb-item-avatar">` : `<div class="gb-item-avatar" style="display:flex;align-items:center;justify-content:center;background:var(--grid-bg);font-size:20px;">🐼</div>`;
                 const date = new Date(msg.createdAt);
@@ -2508,42 +2503,23 @@
             $gbList.scrollTop = $gbList.scrollHeight;
         }
 
-        // 🚨 弹幕渲染逻辑
         async function renderDanmaku(moduleId) {
             const $container = document.getElementById('danmakuContainer');
             if (!$container) return;
-            if (isLocalFile) return; // 本地模式不显示
-
+            if (isLocalFile) return;
             await fetchGlobalGuestbook();
-            // 过滤出属于当前模组的弹幕
             const danmakuList = globalGuestbook.filter(m => m.moduleId === moduleId);
-
             $container.innerHTML = '';
             if (danmakuList.length === 0) return;
-
-            // 限制最多同时显示 30 条，防止卡顿
             const recentDanmaku = danmakuList.slice(-30);
-
-            recentDanmaku.forEach((msg, index) => {
+            recentDanmaku.forEach((msg) => {
                 const el = document.createElement('div');
                 el.className = 'danmaku-item';
                 el.textContent = `${msg.name || '匿名'}: ${msg.content}`;
-
-                // 随机高度 (5% 到 85% 之间)
-                const topPos = Math.floor(Math.random() * 80) + 5;
-                el.style.top = topPos + '%';
-
-                // 随机动画时长 (8s 到 15s)
-                const duration = Math.random() * 7 + 8;
-                el.style.animationDuration = duration + 's';
-
-                // 随机延迟入场
-                const delay = Math.random() * 5;
-                el.style.animationDelay = delay + 's';
-
-                // 为了美观，随机设定一点字号
+                el.style.top = Math.floor(Math.random() * 80) + 5 + '%';
+                el.style.animationDuration = Math.random() * 7 + 8 + 's';
+                el.style.animationDelay = Math.random() * 5 + 's';
                 el.style.fontSize = (Math.random() * 4 + 13) + 'px';
-
                 $container.appendChild(el);
             });
         }
@@ -2722,7 +2698,6 @@
                         if (!msg) return alert('留言不能为空哦！');
                         if (isLocalFile) return alert('本地模式下无法发送留言哦！请去线上网站发送。');
 
-                        // 主页留言不传 moduleId
                         const newMessage = { id: uid(), name: name, avatar: currentAvatarData, content: msg, moduleId: 'home' };
                         try {
                             await fetch('/.netlify/functions/add-message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newMessage) });
@@ -2740,7 +2715,7 @@
             const it = items.find(x => x.id === activeId);
             if (!it) { activeId = null; isHomeView = true; renderDetail(); return; }
             let displayList = items.filter(x => !isCollection(x));
-            if (isCollection(it)) displayList = items.filter(x => isCollection(it));
+            if (isCollection(it)) displayList = items.filter(x => isCollection(x));
             const idx = displayList.indexOf(it) + 1;
             const url = normalizeUrl(it.url);
             document.getElementById('crumbName').textContent = it.title || '未命名';
@@ -2750,14 +2725,14 @@
             let html = '<div class="detail">';
             html += `<div class="eyebrow">Archive Entry · ${String(idx).padStart(2, '0')}</div>`;
 
-            // 🚨 弹幕容器与封面图
             html += `<div class="cover-wrapper">
                  <div class="cover-frame">${it.cover ? renderSafeImage(it.cover, 'cover', it.title) : `<div class="grid-cover-placeholder">📖</div>`}</div>
                  <div class="danmaku-container" id="danmakuContainer"></div>
                </div>
-               <div class="danmaku-input-wrap">
-                 <input type="text" class="danmaku-input" id="danmakuInput" placeholder="发一条弹幕…">
-                 <button class="danmaku-send" id="danmakuSendBtn">发送弹幕</button>
+               <div class="danmaku-input-wrap" style="display:flex; background:var(--accent-soft); padding:8px; border-radius:30px; margin-top:-10px; margin-bottom:26px; border:1px solid var(--accent); align-items:center;">
+                 <span style="padding:0 10px; font-size:16px;">💬</span>
+                 <input type="text" class="danmaku-input" id="danmakuInput" style="border:0; background:transparent; box-shadow:none;" placeholder="发一条弹幕吐槽这个模组…">
+                 <button class="danmaku-send" id="danmakuSendBtn" style="border-radius:20px; padding:6px 16px;">发送</button>
                </div>`;
 
             html += `<h2 class="title">${titlePrefix}${esc(it.title || '未命名条目')}</h2>`;
@@ -2818,7 +2793,6 @@
             html += '</div>';
             $content.innerHTML = html;
 
-            // 🚨 绑定弹幕发送逻辑
             const $dmInput = document.getElementById('danmakuInput');
             const $dmSendBtn = document.getElementById('danmakuSendBtn');
 
@@ -2833,18 +2807,12 @@
                     let savedProfile = {};
                     try { savedProfile = JSON.parse(localStorage.getItem('guestbook-profile') || '{}'); } catch (e) { }
 
-                    const newMessage = {
-                        id: uid(),
-                        name: savedProfile.name || '匿名',
-                        avatar: savedProfile.avatar || '',
-                        content: msg,
-                        moduleId: it.id // 关联到当前模组！
-                    };
+                    const newMessage = { id: uid(), name: savedProfile.name || '匿名', avatar: savedProfile.avatar || '', content: msg, moduleId: it.id };
 
                     try {
                         await fetch('/.netlify/functions/add-message', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newMessage) });
                         $dmInput.value = '';
-                        await renderDanmaku(it.id); // 重新拉取并渲染弹幕
+                        await renderDanmaku(it.id);
                     } catch (e) { alert('弹幕发送失败'); }
                 });
                 $dmInput.addEventListener('keydown', e => { if (e.key === 'Enter') $dmSendBtn.click(); });
@@ -2861,9 +2829,9 @@
                 });
             });
         }
-        window.selectGridItem = function (id) { activeId = id; isGridView = false; isCollectionListView = false; isBoothListView = false; isHomeView = false; renderAll(); document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' }); };
-        window.selectNation = function (n) { selectedNation = (selectedNation === n) ? '' : n; document.getElementById('filterNation').value = selectedNation; triggerGridView(); };
-        window.goCollection = function () { isCollectionListView = true; isHomeView = false; isGridView = false; isBoothListView = false; renderAll(); };
+        window.selectGridItem = function (id) { activeId = id; isGridView = false; isCollectionListView = false; isBoothListView = false; isHomeView = false; closeSidebar(); renderAll(); document.querySelector('.main').scrollTo({ top: 0, behavior: 'smooth' }); };
+        window.selectNation = function (n) { selectedNation = (selectedNation === n) ? '' : n; document.getElementById('filterNation').value = selectedNation; closeSidebar(); triggerGridView(); };
+        window.goCollection = function () { isCollectionListView = true; isHomeView = false; isGridView = false; isBoothListView = false; closeSidebar(); renderAll(); };
         window.toggleSort = function () { boothSortOrder = boothSortOrder === 'asc' ? 'desc' : 'asc'; renderDetail(); };
 
         function renderAll() { renderFilters(); renderList(); renderDetail(); }
@@ -3113,9 +3081,9 @@
         });
 
         document.getElementById('addBtn').addEventListener('click', () => { if (checkAdminAuth()) openEditor(null); });
-        document.getElementById('homeBtn').addEventListener('click', () => { isHomeView = true; isGridView = false; isBoothListView = false; isCollectionListView = false; activeId = null; selectedNation = ''; selectedAuthor = ''; selectedHO = ''; activeTag = null; query = ''; document.getElementById('filterNation').value = ''; document.getElementById('filterAuthor').value = ''; document.getElementById('filterHO').value = ''; document.getElementById('searchInput').value = ''; renderAll(); });
-        document.getElementById('collectionBtn').addEventListener('click', () => { isCollectionListView = true; isHomeView = false; isGridView = false; isBoothListView = false; activeId = null; renderAll(); });
-        document.getElementById('boothBtn').addEventListener('click', () => { isBoothListView = true; isHomeView = false; isGridView = false; isCollectionListView = false; activeId = null; renderAll(); });
+        document.getElementById('homeBtn').addEventListener('click', () => { isHomeView = true; isGridView = false; isBoothListView = false; isCollectionListView = false; activeId = null; selectedNation = ''; selectedAuthor = ''; selectedHO = ''; activeTag = null; query = ''; document.getElementById('filterNation').value = ''; document.getElementById('filterAuthor').value = ''; document.getElementById('filterHO').value = ''; document.getElementById('searchInput').value = ''; closeSidebar(); renderAll(); });
+        document.getElementById('collectionBtn').addEventListener('click', () => { isCollectionListView = true; isHomeView = false; isGridView = false; isBoothListView = false; activeId = null; closeSidebar(); renderAll(); });
+        document.getElementById('boothBtn').addEventListener('click', () => { isBoothListView = true; isHomeView = false; isGridView = false; isCollectionListView = false; activeId = null; closeSidebar(); renderAll(); });
 
         document.getElementById('searchInput').addEventListener('input', e => { query = e.target.value; triggerGridView(); });
         document.getElementById('filterAuthor').addEventListener('change', e => { selectedAuthor = e.target.value; triggerGridView(); });
